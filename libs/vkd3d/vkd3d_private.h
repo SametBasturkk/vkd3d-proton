@@ -1189,6 +1189,13 @@ struct d3d12_resource
     LONG nv_srv_attempts;
     LONG nv_copy_reads;
     LONG nv_copy_writes;
+    /* Physical backing metadata. The public D3D12 description remains authoritative. */
+    DXGI_FORMAT nv_physical_format;
+    uint64_t nv_physical_width;
+    uint32_t nv_physical_height;
+    uint32_t nv_physical_levels;
+    uint32_t nv_mip_skip;
+    bool nv_replaced;
     D3D12_HEAP_PROPERTIES heap_properties;
     D3D12_HEAP_FLAGS heap_flags;
     UINT64 placed_alignment;

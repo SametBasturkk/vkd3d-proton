@@ -21,6 +21,8 @@
 
 #include <float.h>
 #include <math.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include "vkd3d_private.h"
 #include "vkd3d_d3dkmt.h"
@@ -30,6 +32,43 @@
 
 #define VKD3D_NULL_SRV_FORMAT DXGI_FORMAT_R8G8B8A8_UNORM
 #define VKD3D_NULL_UAV_FORMAT DXGI_FORMAT_R32_UINT
+
+/* NeuroVRAM phase 1: observe only. Never change application resource contracts. */
+static void neurovram_observe_texture(const D3D12_RESOURCE_DESC1 *desc, const char *kind)
+{
+    const char *enabled = getenv("NEUROVRAM_DX12");
+    uint64_t bytes = 0;
+    unsigned int mip, w, h, block_bytes;
+    if (!enabled || strcmp(enabled, "1") || desc->Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D ||
+            desc->DepthOrArraySize != 1 || desc->SampleDesc.Count != 1 ||
+            desc->Width < 512 || desc->Height < 512 || desc->Flags || !desc->MipLevels)
+        return;
+    switch (desc->Format)
+    {
+        case DXGI_FORMAT_BC7_UNORM:
+        case DXGI_FORMAT_BC7_UNORM_SRGB:
+            block_bytes = 16;
+            break;
+        case DXGI_FORMAT_BC1_UNORM:
+        case DXGI_FORMAT_BC1_UNORM_SRGB:
+            block_bytes = 8;
+            break;
+        default:
+            return;
+    }
+    w = (unsigned int)desc->Width;
+    h = desc->Height;
+    for (mip = 0; mip < desc->MipLevels; ++mip)
+    {
+        bytes += (uint64_t)((w + 3) / 4) * ((h + 3) / 4) * block_bytes;
+        w = w > 1 ? w / 2 : 1;
+        h = h > 1 ? h / 2 : 1;
+    }
+    INFO("NeuroVRAM DX12 observe: %s format=%u extent=%ux%u mips=%u payload=%llu potential_bc7_saving=%llu\n",
+            kind, (unsigned int)desc->Format, (unsigned int)desc->Width, desc->Height,
+            (unsigned int)desc->MipLevels, (unsigned long long)bytes,
+            (unsigned long long)(block_bytes == 16 ? bytes / 2 : 0));
+}
 
 static UINT global_cookie_counter;
 static UINT global_cookie_va_timestamp;
@@ -4295,6 +4334,8 @@ HRESULT d3d12_resource_create_committed(struct d3d12_device *device, const D3D12
     struct d3d12_resource *object;
     HRESULT hr;
 
+    neurovram_observe_texture(desc, "committed");
+
     if (FAILED(hr = d3d12_resource_create(device, VKD3D_RESOURCE_COMMITTED | VKD3D_RESOURCE_ALLOCATION,
             desc, heap_properties, heap_flags, initial_state, optimized_clear_value,
             num_castable_formats, castable_formats,
@@ -4563,6 +4604,8 @@ HRESULT d3d12_resource_create_placed(struct d3d12_device *device, const D3D12_RE
     VkResult vr;
     HRESULT hr;
 
+    neurovram_observe_texture(desc, "placed");
+
     if (FAILED(hr = d3d12_resource_validate_heap(desc, heap)))
         return hr;
 
@@ -4829,6 +4872,8 @@ HRESULT d3d12_resource_create_reserved(struct d3d12_device *device,
                     optimized_clear_value, num_castable_formats, castable_formats, resource);
         }
     }
+
+    neurovram_observe_texture(desc, "reserved");
 
     if (FAILED(hr = d3d12_resource_create(device, VKD3D_RESOURCE_RESERVED, desc,
             NULL, D3D12_HEAP_FLAG_NONE, initial_state, optimized_clear_value,

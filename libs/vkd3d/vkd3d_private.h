@@ -1185,6 +1185,10 @@ struct d3d12_resource
     LONG internal_refcount;
 
     D3D12_RESOURCE_DESC1 desc;
+    /* NeuroVRAM: recorded access counters, not GPU completion state. */
+    LONG nv_srv_attempts;
+    LONG nv_copy_reads;
+    LONG nv_copy_writes;
     D3D12_HEAP_PROPERTIES heap_properties;
     D3D12_HEAP_FLAGS heap_flags;
     UINT64 placed_alignment;

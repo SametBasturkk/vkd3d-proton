@@ -33,12 +33,16 @@ int main(int argc,char**argv){
  UINT64 before=usage(),payload=0;unsigned converted=0,shared=0;
  const char* dedup_env=getenv("NEUROVRAM_DEDUP");
  const bool dedup=dedup_env&&std::string(dedup_env)=="1";
+ const char* unique_env=getenv("NEUROVRAM_UNIQUE_TEXTURES");
+ const bool unique=unique_env&&std::string(unique_env)=="1";
  struct Entry { unsigned width,height,levels; DXGI_FORMAT format; std::vector<uint8_t> bytes; ComPtr<ID3D12Resource> resource; };
  std::vector<Entry> cache; size_t cache_bytes=0;
  auto start=std::chrono::steady_clock::now();
  for(unsigned t=0;t<n;++t){
   std::vector<std::vector<uint8_t>> raw(11);nv_mip_input in[11]{};
-  for(unsigned m=0;m<11;++m){unsigned w=1024>>m;raw[m].resize(size_t(w)*w*4);for(unsigned y=0;y<w;++y)for(unsigned x=0;x<w;++x){auto p=&raw[m][(size_t(y)*w+x)*4];unsigned v=((x/16+y/16+t)&1)?255:0;p[0]=v;p[1]=v;p[2]=v;p[3]=255;}in[m]={raw[m].data(),size_t(w)*4,raw[m].size()};}
+  for(unsigned m=0;m<11;++m){unsigned w=1024>>m;raw[m].resize(size_t(w)*w*4);for(unsigned y=0;y<w;++y)for(unsigned x=0;x<w;++x){auto p=&raw[m][(size_t(y)*w+x)*4];unsigned v;
+ if(unique){uint32_t hash=(x/16)*73856093u^(y/16)*19349663u^(t+1)*83492791u;hash^=hash>>16;hash*=0x7feb352du;hash^=hash>>15;v=(hash&1)?255:0;}
+ else v=((x/16+y/16+t)&1)?255:0;p[0]=v;p[1]=v;p[2]=v;p[3]=255;}in[m]={raw[m].data(),size_t(w)*4,raw[m].size()};}
   nv_texture_output out{};bool ok=mode&&nv_texture_encode(NV_RGBA8,1024,1024,11,mode-1,in,&out);
   D3D12_RESOURCE_DESC rd{};rd.Dimension=D3D12_RESOURCE_DIMENSION_TEXTURE2D;rd.Width=ok?out.width:1024;rd.Height=ok?out.height:1024;rd.DepthOrArraySize=1;rd.MipLevels=ok?out.levels:11;rd.Format=ok?DXGI_FORMAT_BC1_UNORM:DXGI_FORMAT_R8G8B8A8_UNORM;rd.SampleDesc.Count=1;
   if(dedup&&ok){

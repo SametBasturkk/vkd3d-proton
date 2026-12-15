@@ -100,7 +100,7 @@ static inline bool nv_texture_encode(enum nv_source fmt,unsigned width,unsigned 
         if(w==1&&h==1&&i+1<levels)return false;
         w=w>1?w/2:1;h=h>1?h/2:1;
     }
-    if(tmp.size>=tmp.original_size||!(tmp.data=malloc(tmp.size)))return false;
+    if(tmp.size>=tmp.original_size||!(tmp.data=(uint8_t*)malloc(tmp.size)))return false;
     w=tmp.width;h=tmp.height;
     for(i=0;i<tmp.levels;++i){
         jobs[i].fmt=fmt; jobs[i].w=w; jobs[i].h=h;

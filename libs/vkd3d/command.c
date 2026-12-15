@@ -11157,6 +11157,19 @@ static void STDMETHODCALLTYPE d3d12_command_list_CopyTextureRegion(d3d12_command
     if (!d3d12_command_list_init_copy_texture_region(list, dst, dst_x, dst_y, dst_z, src, src_box, &copy_info))
         return;
 
+    {
+        const char *nv_opt = getenv("NEUROVRAM_DX12");
+        if (nv_opt && !strcmp(nv_opt, "1"))
+        {
+            struct d3d12_resource *nv_dst = impl_from_ID3D12Resource(dst->pResource);
+            struct d3d12_resource *nv_src = impl_from_ID3D12Resource(src->pResource);
+            if (nv_dst && d3d12_resource_is_texture(nv_dst))
+                InterlockedIncrement(&nv_dst->nv_copy_writes);
+            if (nv_src && d3d12_resource_is_texture(nv_src))
+                InterlockedIncrement(&nv_src->nv_copy_reads);
+        }
+    }
+
     if (copy_info.batch_type == VKD3D_BATCH_TYPE_COPY_BUFFER_TO_IMAGE &&
             getenv("NEUROVRAM_DX12") && !strcmp(getenv("NEUROVRAM_DX12"), "1"))
         INFO("NeuroVRAM DX12 upload: resource=%p source=%p subresource=%u extent=%ux%u\n",

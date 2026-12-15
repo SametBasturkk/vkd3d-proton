@@ -4372,6 +4372,12 @@ HRESULT d3d12_resource_create_committed(struct d3d12_device *device, const D3D12
         memory_requirements.pNext = &dedicated_requirements;
 
         VK_CALL(vkGetImageMemoryRequirements2(device->vk_device, &image_info, &memory_requirements));
+        if (getenv("NEUROVRAM_DX12") && !strcmp(getenv("NEUROVRAM_DX12"), "1") &&
+                desc->Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D && desc->Width >= 512 && desc->Height >= 512)
+            INFO("NeuroVRAM DX12 requirements: resource=%p bytes=%llu alignment=%llu format=%u\n",
+                    object, (unsigned long long)memory_requirements.memoryRequirements.size,
+                    (unsigned long long)memory_requirements.memoryRequirements.alignment, (unsigned int)desc->Format);
+
 
         memset(&allocate_info, 0, sizeof(allocate_info));
         allocate_info.memory_requirements = memory_requirements.memoryRequirements;

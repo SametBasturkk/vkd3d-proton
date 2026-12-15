@@ -1,3 +1,5 @@
+#include <stdlib.h>
+#include <string.h>
 /*
  * Copyright 2016 Józef Kucia for CodeWeavers
  * Copyright 2016 Henri Verbeet for CodeWeavers
@@ -11154,6 +11156,12 @@ static void STDMETHODCALLTYPE d3d12_command_list_CopyTextureRegion(d3d12_command
 
     if (!d3d12_command_list_init_copy_texture_region(list, dst, dst_x, dst_y, dst_z, src, src_box, &copy_info))
         return;
+
+    if (copy_info.batch_type == VKD3D_BATCH_TYPE_COPY_BUFFER_TO_IMAGE &&
+            getenv("NEUROVRAM_DX12") && !strcmp(getenv("NEUROVRAM_DX12"), "1"))
+        INFO("NeuroVRAM DX12 upload: resource=%p source=%p subresource=%u extent=%ux%u\n",
+                dst->pResource, src->pResource, dst->SubresourceIndex,
+                copy_info.copy.buffer_image.imageExtent.width, copy_info.copy.buffer_image.imageExtent.height);
 
     d3d12_command_list_ensure_transfer_batch(list, copy_info.batch_type);
 

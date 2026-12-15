@@ -4208,6 +4208,15 @@ static HRESULT d3d12_resource_create(struct d3d12_device *device, uint32_t flags
     object->refcount = 1;
     object->internal_refcount = 1;
     object->desc = *desc;
+    object->nv_physical_format = desc->Format;
+    object->nv_physical_width = desc->Width;
+    object->nv_physical_height = desc->Height;
+    object->nv_physical_levels = desc->MipLevels;
+    object->nv_mip_skip = 0;
+    object->nv_replaced = false;
+    object->nv_srv_attempts = 0;
+    object->nv_copy_reads = 0;
+    object->nv_copy_writes = 0;
     object->desc.Alignment = d3d12_resource_determine_alignment(device, desc, num_castable_formats, castable_formats);
     object->device = device;
     object->flags = flags;

@@ -70,6 +70,12 @@ static void neurovram_observe_texture(const D3D12_RESOURCE_DESC1 *desc, const ch
             (unsigned long long)(block_bytes == 16 ? bytes / 2 : 0));
 }
 
+static bool neurovram_trace_enabled(void)
+{
+    const char *value = getenv("NEUROVRAM_DX12");
+    return value && !strcmp(value, "1");
+}
+
 static UINT global_cookie_counter;
 static UINT global_cookie_va_timestamp;
 
@@ -3974,6 +3980,9 @@ static void d3d12_resource_destroy(struct d3d12_resource *resource, struct d3d12
 {
     const struct vkd3d_vk_device_procs *vk_procs = &device->vk_procs;
 
+    if (neurovram_trace_enabled() && d3d12_resource_is_texture(resource))
+        INFO("NeuroVRAM DX12 destroy: resource=%p cookie=%u\n", resource, resource->res.cookie.index);
+
     if (resource->flags & VKD3D_RESOURCE_RESERVED)
         d3d12_resource_wait_for_sparse_init(resource);
 
@@ -7396,6 +7405,12 @@ void d3d12_desc_create_srv(vkd3d_cpu_descriptor_va_t desc_va,
         WARN("Description required for NULL SRV.\n");
         return;
     }
+
+    if (!is_buffer && resource && neurovram_trace_enabled())
+        INFO("NeuroVRAM DX12 SRV: resource=%p cookie=%u format=%u dimension=%u\n",
+                resource, resource->res.cookie.index,
+                (unsigned int)(desc ? desc->Format : resource->desc.Format),
+                (unsigned int)(desc ? desc->ViewDimension : 0));
 
     if (is_buffer)
         vkd3d_create_buffer_srv(desc_va, device, resource, desc);

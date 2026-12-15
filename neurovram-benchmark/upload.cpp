@@ -12,6 +12,7 @@
 #include "../libs/vkd3d/neurovram_texture.h"
 using Microsoft::WRL::ComPtr;
 static void ck(HRESULT h){if(FAILED(h)){fprintf(stderr,"HRESULT %08lx\n",(unsigned long)h);exit(1);}}
+#include "render.h"
 int main(int argc,char**argv){
  unsigned n=argc>1?atoi(argv[1]):128,mode=argc>2?atoi(argv[2]):0;
  if(!n||n>512||mode>3)return 2;
@@ -68,5 +69,5 @@ int main(int argc,char**argv){
   nv_texture_free(&out);
  }
  auto ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
- UINT64 after=usage();printf("{\"mode\":%u,\"count\":%u,\"converted\":%u,\"shared\":%u,\"payload\":%llu,\"delta\":%lld,\"upload_ms\":%.3f}\n",mode,n,converted,shared,(unsigned long long)payload,(long long)after-(long long)before,ms);CloseHandle(event);
+ UINT64 after=usage();printf("{\"mode\":%u,\"count\":%u,\"converted\":%u,\"shared\":%u,\"payload\":%llu,\"delta\":%lld,\"upload_ms\":%.3f}\n",mode,n,converted,shared,(unsigned long long)payload,(long long)after-(long long)before,ms);nv_render(d.Get(),q.Get(),ca.Get(),cl.Get(),fence.Get(),event,textures);CloseHandle(event);
 }

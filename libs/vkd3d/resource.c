@@ -29,6 +29,7 @@
 #include "vkd3d_rw_spinlock.h"
 #include "vkd3d_descriptor_debug.h"
 #include "hashmap.h"
+#include "neurovram_policy.h"
 
 #define VKD3D_NULL_SRV_FORMAT DXGI_FORMAT_R8G8B8A8_UNORM
 #define VKD3D_NULL_UAV_FORMAT DXGI_FORMAT_R32_UINT
@@ -7033,6 +7034,38 @@ static bool vkd3d_setup_texture_srv_view(struct d3d12_device *device,
         struct d3d12_resource *resource, const D3D12_SHADER_RESOURCE_VIEW_DESC *desc,
         struct vkd3d_texture_view_desc *texture)
 {
+    D3D12_SHADER_RESOURCE_VIEW_DESC nv_desc;
+
+    /* Only a committed replacement may activate this sampling-only mapping. */
+    if (resource->nv_replaced)
+    {
+        unsigned int first, count;
+        if (desc)
+        {
+            if (desc->ViewDimension != D3D12_SRV_DIMENSION_TEXTURE2D ||
+                    desc->Texture2D.PlaneSlice ||
+                    (desc->Format != DXGI_FORMAT_UNKNOWN && desc->Format != resource->desc.Format))
+                return false;
+            nv_desc = *desc;
+        }
+        else
+        {
+            memset(&nv_desc, 0, sizeof(nv_desc));
+            nv_desc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+            nv_desc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+            nv_desc.Texture2D.MipLevels = UINT32_MAX;
+        }
+        if (!nv_map_mip_range(resource->desc.MipLevels, resource->nv_mip_skip,
+                nv_desc.Texture2D.MostDetailedMip, nv_desc.Texture2D.MipLevels, &first, &count))
+            return false;
+        nv_desc.Format = resource->nv_physical_format;
+        nv_desc.Texture2D.MostDetailedMip = first;
+        nv_desc.Texture2D.MipLevels = count;
+        nv_desc.Texture2D.ResourceMinLODClamp = fmaxf(0.0f,
+                nv_desc.Texture2D.ResourceMinLODClamp - resource->nv_mip_skip);
+        desc = &nv_desc;
+    }
+
     if (!init_default_texture_view_desc(texture, resource, desc ? desc->Format : 0))
         return false;
 
@@ -7136,7 +7169,7 @@ static struct vkd3d_view *vkd3d_create_texture_srv_view(struct d3d12_device *dev
     if (!vkd3d_setup_texture_srv_view(device, resource, desc, &key.u.texture))
         return false;
 
-    if (VKD3D_CONFIG_FLAG_IS_SET(PREALLOCATE_SRV_MIP_CLAMPS) &&
+    if (!resource->nv_replaced && desc && VKD3D_CONFIG_FLAG_IS_SET(PREALLOCATE_SRV_MIP_CLAMPS) &&
             desc->ViewDimension != D3D12_SRV_DIMENSION_TEXTURE2DMS &&
             desc->ViewDimension != D3D12_SRV_DIMENSION_TEXTURE2DMSARRAY)
     {
